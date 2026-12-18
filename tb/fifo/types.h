@@ -4,6 +4,7 @@
 #include <systemc>
 #include <cstdint>
 
+//input Stimulus
 struct FifoTxn{
     bool wr = false;
     bool rd = false;
@@ -28,6 +29,23 @@ struct FifoIf {
     sc_core::sc_signal<bool>& empty;
     sc_core::sc_signal<sc_dt::sc_uint<8>>& wr_data;
     sc_core::sc_signal<sc_dt::sc_uint<8>>& rd_data;
+
+    FifoIf(sc_core::sc_clock& clk_,
+           sc_core::sc_signal<bool>& rst_n_,
+           sc_core::sc_signal<bool>& wr_en_,
+           sc_core::sc_signal<bool>& rd_en_,
+           sc_core::sc_signal<bool>& full_,
+           sc_core::sc_signal<bool>& empty_,
+           sc_core::sc_signal<sc_dt::sc_uint<8>>& wr_data_,
+           sc_core::sc_signal<sc_dt::sc_uint<8>>& rd_data_)
+        : clk(clk_),
+          rst_n(rst_n_),
+          wr_en(wr_en_),
+          rd_en(rd_en_),
+          full(full_),
+          empty(empty_),
+          wr_data(wr_data_),
+          rd_data(rd_data_) {}
 };
 
 struct Sample {

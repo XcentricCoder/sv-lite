@@ -49,11 +49,11 @@ SC_MODULE(Fifo){
 
 
         if(do_read && !do_write){
-            count_ = --count_;
+            count_ = count_ - 1;
         }
 
         if(do_write && !do_read){
-            count_ = ++count_;
+            count_ = count_ + 1;
         }
 
         full.write(count_ == DEPTH);
