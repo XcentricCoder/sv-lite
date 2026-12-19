@@ -1,7 +1,6 @@
 # SV-Lite
 
-A miniature UVM-inspired hardware verification framework built in **C++17**, **SystemC**, and **Python 3**, demonstrated on a synchronous FIFO.
-
+A miniature UVM-inspired hardware verification framework built in **C++17**, **SystemC**, and **Python 3**, demonstrated on a synchronous FIFO. As the name suggests, we are trying to take System Verilog lite :) 
 ## Overview
 
 SV-Lite separates stimulus generation, pin/channel driving, observation, and checking into decoupled verification components connected to a SystemC hardware model, paired with a multi-seed regression runner:
