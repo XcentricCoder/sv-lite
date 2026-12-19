@@ -12,6 +12,12 @@ SC_MODULE(Scoreboard){
     bool exp_rd_valid = false;
     uint8_t exp_rd_data = 0;
 
+    bool exp_empty = true;
+    bool exp_full = false;
+    bool exp_flags_valid = false;
+
+
+
     int errors = 0;
     int samples = 0 ;
     int reads_checked =0;
@@ -41,7 +47,15 @@ SC_MODULE(Scoreboard){
                 exp_rd_data = 0;
                 check(s.empty && !s.full, "reset flags mismatch empty=1, full =0");
                 check(s.rd_data == 0, "reset rd_data mismatch (expected 0)");
+                exp_full = false;
+                exp_empty = true;
+                exp_flags_valid = false;
                 continue;
+            }
+
+            if (exp_flags_valid) {
+                check(s.empty == exp_empty, "empty flag mismatch");
+                check(s.full  == exp_full,  "full flag mismatch");
             }
 
             if(exp_rd_valid){
@@ -63,10 +77,12 @@ SC_MODULE(Scoreboard){
                 model_q_.push_back(s.wr_data);
             }
 
-            check(s.empty == model_q_.empty(), "empty flag mismatch");
-            check(s.full  == (model_q_.size() == DEPTH), "full flag mismatch");
 
-                
+            exp_empty = model_q_.empty();
+            exp_full  = (model_q_.size() == DEPTH);
+            exp_flags_valid = true;
+
+
 
         }
     }

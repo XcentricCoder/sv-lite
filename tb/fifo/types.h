@@ -30,22 +30,7 @@ struct FifoIf {
     sc_core::sc_signal<sc_dt::sc_uint<8>>& wr_data;
     sc_core::sc_signal<sc_dt::sc_uint<8>>& rd_data;
 
-    FifoIf(sc_core::sc_clock& clk_,
-           sc_core::sc_signal<bool>& rst_n_,
-           sc_core::sc_signal<bool>& wr_en_,
-           sc_core::sc_signal<bool>& rd_en_,
-           sc_core::sc_signal<bool>& full_,
-           sc_core::sc_signal<bool>& empty_,
-           sc_core::sc_signal<sc_dt::sc_uint<8>>& wr_data_,
-           sc_core::sc_signal<sc_dt::sc_uint<8>>& rd_data_)
-        : clk(clk_),
-          rst_n(rst_n_),
-          wr_en(wr_en_),
-          rd_en(rd_en_),
-          full(full_),
-          empty(empty_),
-          wr_data(wr_data_),
-          rd_data(rd_data_) {}
+    
 };
 
 struct Sample {
@@ -57,6 +42,18 @@ struct Sample {
     uint8_t wr_data = 0;
     uint8_t rd_data = 0;
 };
+
+
+inline std::ostream& operator<<(std::ostream& os, const Sample& s) {
+    return os << "Sample(rst_n=" << s.rst_n
+              << ", wr_en=" << s.wr_en
+              << ", rd_en=" << s.rd_en
+              << ", full=" << s.full
+              << ", empty=" << s.empty
+              << ", wr_data=0x" << std::hex << static_cast<unsigned>(s.wr_data)
+              << ", rd_data=0x" << static_cast<unsigned>(s.rd_data)
+              << std::dec << ")";
+}
 
 
 
