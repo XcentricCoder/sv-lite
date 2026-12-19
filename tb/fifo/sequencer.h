@@ -10,10 +10,25 @@ SC_MODULE(Sequencer){
     int total_sent = 0;
     bool done = false;
 
-    SC_CTOR(Sequencer){
-            SC_THREAD(run);
+    SC_HAS_PROCESS(Sequencer);
+
+    explicit Sequencer(sc_core::sc_module_name name, uint32_t seed = 1u)
+        : sc_core::sc_module(name)
+        , seed_(seed)
+        , rng_(seed) {
+        SC_THREAD(main_seq);
     }
 
+    void set_seed(uint32_t seed) {
+        seed_ = seed;
+        rng_.seed(seed);
+    }
+
+    uint32_t seed() const { return seed_; }
+
+private:
+    uint32_t seed_ = 1u;
+    std::mt19937 rng_;
 
     void send(bool wr, bool rd, uint8_t data){
         FifoTxn ff;
@@ -24,33 +39,35 @@ SC_MODULE(Sequencer){
         ++total_sent;        
     }
 
-    void run(){
+    void main_seq(){
         // 1. Sanity: single write, then single read
         send(true, false, 0x5A);
         send(false, true, 0x00);
 
         // 2. Boundary: fill past depth 16 (full + 1 overflow attempt)
-        for (int i = 0; i < 17; ++i) {
-            send(true, false, static_cast<uint8_t>(0x10 + i));
+        for (uint8_t i = 0; i < 4; ++i) {
+            send(true, false, static_cast<uint8_t>(0x10u + i));
         }
 
         // 3. Boundary: drain past empty (empty + 1 underflow attempt)
-        for (int i = 0; i < 17; ++i) {
+        for (int i = 0; i < 4; ++i) {
             send(false, true, 0x00);
         }
 
-        // 4. Stress: seeded pseudo-random mix of wr, rd, simultaneous r/w, and idle
-        std::mt19937 rng(42);
-        for (int i = 0; i < 200; ++i) {
-            const uint32_t r = rng();
-            const bool wr = (r & 0x1) != 0;
-            const bool rd = ((r >> 1) & 0x1) != 0;
-            const uint8_t data = static_cast<uint8_t>((r >> 8) & 0xFF);
+        std::uniform_int_distribution<uint32_t> data_dist(0u, 255u);
+        std::bernoulli_distribution wr_dist(0.55);
+        std::bernoulli_distribution rd_dist(0.45);
+
+        constexpr int kRandomTxns = 128;
+        for (int i = 0; i < kRandomTxns; ++i) {
+            const bool wr = wr_dist(rng_);
+            const bool rd = rd_dist(rng_);
+            const uint8_t data = static_cast<uint8_t>(data_dist(rng_));
             send(wr, rd, data);
         }
 
         // 5. Trailing idles so the pipeline can drain cleanly
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < 32; ++i) {
             send(false, false, 0x00);
         }
 

@@ -5,13 +5,52 @@
 #include "tb/fifo/sequencer.h"
 #include "tb/fifo/types.h"
 
+#include <cctype>
+#include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <string_view>
 #include <systemc>
 
+namespace {
+
+bool parse_u32(std::string_view text, uint32_t& out) {
+    if (text.empty()) return false;
+    for (unsigned char ch : text) {
+        if (!std::isdigit(ch)) return false;
+    }
+    char* end = nullptr;
+    std::string buf(text);
+    const unsigned long val = std::strtoul(buf.c_str(), &end, 10);
+    if (end == buf.c_str() || *end != '\0' || val > 0xFFFFFFFFul) return false;
+    out = static_cast<uint32_t>(val);
+    return true;
+}
+
+uint32_t resolve_seed(int argc, char* argv[], uint32_t fallback = 1u) {
+    for (int i = 1; i < argc; ++i) {
+        const std::string_view arg(argv[i]);
+        constexpr std::string_view kPrefix = "--seed=";
+        if (arg.rfind(kPrefix, 0) == 0) {
+            uint32_t parsed = 0;
+            if (parse_u32(arg.substr(kPrefix.size()), parsed)) return parsed;
+        } else if (arg == "--seed" && (i + 1) < argc) {
+            uint32_t parsed = 0;
+            if (parse_u32(argv[++i], parsed)) return parsed;
+        }
+    }
+    if (const char* env_seed = std::getenv("SV_LITE_SEED"); env_seed && *env_seed) {
+        uint32_t parsed = 0;
+        if (parse_u32(env_seed, parsed)) return parsed;
+    }
+    return fallback;
+}
+
+}
 
 int sc_main(int argc, char* argv[]){
-    (void)argc;
-    (void)argv;
+    const uint32_t seed = resolve_seed(argc, argv, 1u);
 
     sc_core::sc_clock clk("clk", 10, sc_core::SC_NS);
     sc_core::sc_signal<bool> rst_n("rst_n");
@@ -30,7 +69,7 @@ int sc_main(int argc, char* argv[]){
 
 
     Fifo dut("dut");
-    Sequencer seq("seq");
+    Sequencer seq("seq", seed);
     Driver drv("drv", vif);
     Monitor mon("mon", vif);
     Scoreboard sb("sb");
@@ -70,7 +109,7 @@ int sc_main(int argc, char* argv[]){
     }
 
 
-    std::printf("[TB_LAYERED] sent=%d samples=%d reads_checked=%d errors=%d timed_out=%s\n",seq.total_sent,sb.samples,sb.reads_checked,sb.errors,timed_out ?
+    std::printf("[TB_LAYERED] seed=%u sent=%d samples=%d reads_checked=%d errors=%d timed_out=%s\n",seed,seq.total_sent,sb.samples,sb.reads_checked,sb.errors,timed_out ?
      "true" : "false");
 
     if(timed_out || sb.errors != 0 || sb.samples == 0 || sb.reads_checked == 0){
