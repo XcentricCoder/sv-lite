@@ -5,6 +5,7 @@ SC_MODULE(Driver){
     sc_core::sc_port<sc_core::sc_fifo_in_if<FifoTxn>> txn_in;
     FifoIf vif;
 
+    int total_driven = 0;
 
     SC_HAS_PROCESS(Driver);
 
@@ -31,6 +32,7 @@ SC_MODULE(Driver){
                 vif.wr_en.write(t.wr);
                 vif.rd_en.write(t.rd);
                 vif.wr_data.write(t.data);
+                ++ total_driven;
             } else {
                 vif.wr_en.write(false);
                 vif.rd_en.write(false);

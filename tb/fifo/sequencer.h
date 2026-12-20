@@ -1,45 +1,53 @@
 #pragma once
 #include "types.h"
+#include "../common/randgen.h"
 #include <cstdio>
 #include <cstdint>
-#include <random>
 
-SC_MODULE(Sequencer){
-    sc_core::sc_port<sc_core::sc_fifo_out_if<FifoTxn>>txn_out;
+SC_MODULE(Sequencer) {
+    sc_core::sc_port<sc_core::sc_fifo_out_if<FifoTxn>> txn_out;
 
     int total_sent = 0;
     bool done = false;
 
     SC_HAS_PROCESS(Sequencer);
 
-    explicit Sequencer(sc_core::sc_module_name name, uint32_t seed = 1u)
+    explicit Sequencer(sc_core::sc_module_name name,
+                       uint32_t seed = 1u,
+                       ScenarioId scenario = ScenarioId::Balanced,
+                       uint32_t random_cycles = 128u)
         : sc_core::sc_module(name)
         , seed_(seed)
-        , rng_(seed) {
+        , scenario_(scenario)
+        , random_cycles_(random_cycles)
+        , gen_(seed) {
         SC_THREAD(main_seq);
     }
 
     void set_seed(uint32_t seed) {
         seed_ = seed;
-        rng_.seed(seed);
+        gen_ = randgen(seed);
     }
 
+    void set_scenario(ScenarioId scenario) { scenario_ = scenario; }
     uint32_t seed() const { return seed_; }
 
 private:
     uint32_t seed_ = 1u;
-    std::mt19937 rng_;
+    ScenarioId scenario_ = ScenarioId::Balanced;
+    uint32_t random_cycles_ = 128u;
+    randgen gen_;
 
-    void send(bool wr, bool rd, uint8_t data){
+    void send(bool wr, bool rd, uint8_t data) {
         FifoTxn ff;
         ff.rd = rd;
         ff.wr = wr;
         ff.data = data;
         txn_out->write(ff);
-        ++total_sent;        
+        ++total_sent;
     }
 
-    void main_seq(){
+    void main_seq() {
         // 1. Sanity: single write, then single read
         send(true, false, 0x5A);
         send(false, true, 0x00);
@@ -54,16 +62,16 @@ private:
             send(false, true, 0x00);
         }
 
-        std::uniform_int_distribution<uint32_t> data_dist(0u, 255u);
-        std::bernoulli_distribution wr_dist(0.55);
-        std::bernoulli_distribution rd_dist(0.45);
-
-        constexpr int kRandomTxns = 128;
-        for (int i = 0; i < kRandomTxns; ++i) {
-            const bool wr = wr_dist(rng_);
-            const bool rd = rd_dist(rng_);
-            const uint8_t data = static_cast<uint8_t>(data_dist(rng_));
-            send(wr, rd, data);
+        // 4. Weighted scenario stimulus
+        gen_.reset_history();
+        for (uint32_t i = 0; i < random_cycles_; ++i) {
+            const ScenarioWeights w = weights_for(scenario_, i, random_cycles_);
+            gen_.set_weights(w.wr_pct, w.rd_pct, w.gate_rd_on_wr);
+            if (w.trigger_reset) {
+                gen_.reset_history();
+            }
+            const auto step = gen_.next();
+            send(step.wr, step.rd, step.data);
         }
 
         // 5. Trailing idles so the pipeline can drain cleanly
@@ -73,5 +81,4 @@ private:
 
         done = true;
     }
-
 };
